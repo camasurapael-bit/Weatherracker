@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Weather</title>
+<link rel="icon" type="image/png" href="app_icon.png">
+<link rel="apple-touch-icon" href="app_icon.png">
+<meta name="theme-color" content="#000000">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --card:#1c1c1e; --card-soft:#232326; --grey:#8e8e93;
+    --white:#ffffff;
+  }
+  html,body { height:100%; }
+  body {
+    background:#000; color:var(--white);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex; justify-content:center;
+  }
+  /* phone frame on desktop */
+  .app {
+    width:100%; max-width:430px; height:100dvh;
+    position:relative; overflow:hidden; background:#000;
+    display:flex; flex-direction:column;
+  }
+  @media (min-width:500px) {
+    body { background:#1a1a1c; padding:24px 0; }
+    .app { height:calc(100dvh - 48px); border-radius:44px; border:1px solid #333; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  }
+
+  .screen { position:absolute; inset:0; overflow-y:auto; padding:16px 16px 110px; display:none; scrollbar-width:none; }
+  .screen::-webkit-scrollbar { display:none; }
+  .screen.active { display:block; animation:fadeIn .25s ease; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;} }
+
+  /* ---------- top bar ---------- */
+  .topbar { display:flex; align-items:center; justify-content:space-between; margin:6px 0 20px; }
+  .topbar .title { font-size:18px; font-weight:600; }
+  .icon-btn {
+    width:44px; height:44px; border:none; border-radius:14px;
+    background:var(--card); color:#fff; font-size:20px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .icon-btn svg { width:22px; height:22px; stroke:#fff; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* ---------- home ---------- */
+  .hero {
+    background:var(--card); border-radius:28px; padding:28px 16px;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .hero .wx { font-size:104px; line-height:1; filter:drop-shadow(0 6px 24px rgba(255,214,10,.25)); }
+  .temp-big { font-size:84px; font-weight:700; line-height:1; margin-top:8px; }
+  .temp-big sup { font-size:34px; font-weight:500; }
+  .cond { font-size:22px; font-weight:600; margin-top:6px; }
+  .date { color:var(--grey); font-size:16px; margin-top:4px; }
+
+  .stats { display:flex; justify-content:space-around; margin:26px 0; }
+  .stat { text-align:center; }
+  .stat .e { font-size:26px; }
+  .stat .l { color:var(--grey); font-size:12px; margin-top:6px; }
+  .stat .v { font-size:15px; font-weight:600; margin-top:2px; }
+
+  .hourly { display:flex; gap:12px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+  .hourly::-webkit-scrollbar { display:none; }
+  .hcard {
+    min-width:82px; border-radius:20px; background:var(--card);
+    padding:14px 8px; display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+  .hcard .t { color:var(--grey); font-size:14px; }
+  .hcard .d { font-size:24px; font-weight:700; }
+  .hcard .e { font-size:24px; }
+  .hcard.sel { background:#fff; box-shadow:0 0 26px rgba(255,255,255,.18); }
+  .hcard.sel .t { color:#666; }
+  .hcard.sel .d { color:#000; }
+
+  /* ---------- forecast ---------- */
+  .seg { display:flex; gap:12px; margin-bottom:24px; }
+  .seg button {
+    width:110px; height:46px; border-radius:14px; font-size:16px; cursor:pointer;
+    background:var(--card); color:var(--grey); border:1px solid transparent;
+  }
+  .seg button.on { background:transparent; color:#fff; border-color:#fff; }
+
+  .days { display:flex; justify-content:space-between; margin-bottom:8px; }
+  .day {
+    width:78px; background:var(--card); border-radius:18px; padding:14px 0;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  .day .n { color:var(--grey); font-size:14px; }
+  .day .d { font-size:22px; font-weight:700; }
+  .day .e { font-size:26px; }
+
+  .chart-wrap { position:relative; height:230px; margin-top:4px; }
+  .chart-wrap svg { width:100%; height:100%; overflow:visible; }
+  .point-label {
+    position:absolute; left:55%; top:150px; transform:translateX(-50%);
+    background:var(--card); border-radius:12px; padding:8px 16px;
+    font-size:18px; font-weight:700;
+  }
+  .winds { display:flex; justify-content:space-between; color:var(--grey); font-size:13px; margin-top:8px; }
+
+  .section-title { font-size:18px; font-weight:600; margin:24px 0 14px; }
+  .nearby {
+    background:var(--card); border-radius:24px; padding:20px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .nearby .temp { font-size:40px; font-weight:700; }
+  .nearby .city { font-size:18px; font-weight:600; margin-top:2px; }
+  .nearby .meta { color:var(--grey); font-size:13px; margin-top:6px; display:flex; gap:14px; }
+  .nearby .e { font-size:80px; }
+
+  /* ---------- map ---------- */
+  .map-summary { background:var(--card); border-radius:24px; padding:18px; display:flex; align-items:center; gap:14px; margin-bottom:8px; }
+  .map-summary .e { font-size:70px; }
+  .map-summary .temp { font-size:36px; font-weight:700; }
+  .map-summary .city { font-size:18px; font-weight:600; }
+  .map-summary .date { font-size:13px; }
+  .map-summary .side { margin-left:auto; display:flex; gap:10px; }
+  .mini-icons { display:flex; flex-direction:column; gap:6px; font-size:18px; }
+  .mini-stats { font-size:10px; color:var(--grey); display:flex; flex-direction:column; gap:4px; }
+  .mini-stats b { color:#fff; font-size:12px; }
+
+  .map-area {
+    position:relative; flex:1; min-height:420px; margin:0 -16px;
+    background:
+      radial-gradient(circle, #2a2a2e 1.5px, transparent 1.6px) 0 0/24px 24px,
+      #0e0e10;
+  }
+  .legend { position:absolute; left:14px; top:30px; bottom:30px; display:flex; gap:6px; }
+  .legend .lbls { height:320px; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-end; font-size:11px; color:var(--grey); }
+  .legend .lbls .now { color:#fff; font-weight:700; }
+  .legend .bar {
+    width:14px; height:320px; border-radius:8px;
+    background:linear-gradient(to bottom,#9a9aa0,#30d158 55%,#bf5af2);
+  }
+  .map-btns { position:absolute; right:12px; top:40px; display:flex; flex-direction:column; gap:10px; }
+  .map-btns .icon-btn { border-radius:50%; }
+  .marker { position:absolute; right:66px; top:150px; width:10px; height:10px; border-radius:50%; background:#ff9f0a; box-shadow:0 0 10px #ff9f0a; }
+
+  /* ---------- bottom nav ---------- */
+  .navbar {
+    position:absolute; left:16px; right:16px; bottom:16px; z-index:10;
+    background:rgba(35,35,38,.92); backdrop-filter:blur(14px);
+    border-radius:40px; padding:8px 10px;
+    display:flex; justify-content:space-around;
+  }
+  .nav-btn {
+    width:54px; height:54px; border:none; border-radius:50%;
+    background:transparent; color:rgba(255,255,255,.65);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    transition:all .2s ease;
+  }
+  .nav-btn svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .nav-btn.active { background:#fff; color:#000; box-shadow:0 0 22px rgba(255,255,255,.28); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= HOME ================= -->
+  <section id="screen-home" class="screen active">
+    <div class="topbar">
+      <button class="icon-btn" aria-label="location">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      </button>
+      <div class="title">Dhambi, USA</div>
+      <button class="icon-btn" id="btn-forecast" aria-label="forecast">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </button>
+    </div>
+
+    <div class="hero">
+      <div class="wx">🌦️</div>
+      <div class="temp-big">22<sup>°C</sup></div>
+      <div class="cond">Rainy - Cloudy</div>
+      <div class="date">Today, 12 March</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="e">💨</div><div class="l">Wind Speed</div><div class="v">10.4km/h</div></div>
+      <div class="stat"><div class="e">🌧️</div><div class="l">Chance Of Rain</div><div class="v">65%</div></div>
+      <div class="stat"><div class="e">💧</div><div class="l">Humidity</div><div class="v">28%</div></div>
+    </div>
+
+    <div class="hourly">
+      <div class="hcard"><div class="t">02:00</div><div class="d">20°</div><div class="e">⛅</div></div>
+      <div class="hcard sel"><div class="t">05:00</div><div class="d">22°</div><div class="e">🌤️</div></div>
+      <div class="hcard"><div class="t">07:00</div><div class="d">23°</div><div class="e">💨</div></div>
+      <div class="hcard"><div class="t">10:00</div><div class="d">19°</div><div class="e">🌧️</div></div>
+      <div class="hcard"><div class="t">12:00</div><div class="d">21°</div><div class="e">⛅</div></div>
+    </div>
+  </section>
+
+  <!-- ================= FORECAST ================= -->
+  <section id="screen-forecast" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" id="btn-back" aria-label="back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div style="text-align:center">
+        <div class="title">Forecast Report</div>
+        <div style="color:var(--grey);font-size:13px">Accurate Weather Forecast</div>
+      </div>
+      <button class="icon-btn" aria-label="grid">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </button>
+    </div>
+
+    <div class="seg">
+      <button class="on">Day</button>
+      <button>Month</button>
+    </div>
+
+    <div class="days">
+      <div class="day"><div class="n">Sat</div><div class="d">20°</div><div class="e">🌦️</div></div>
+      <div class="day"><div class="n">Sun</div><div class="d">22°</div><div class="e">⛅</div></div>
+      <div class="day"><div class="n">Mon</div><div class="d">23°</div><div class="e">💨</div></div>
+      <div class="day"><div class="n">Tue</div><div class="d">19°</div><div class="e">🌧️</div></div>
+    </div>
+
+    <div class="chart-wrap">
+      <svg viewBox="0 0 400 190" preserveAspectRatio="none">
+        <path d="M0,19 C40,133 60,80 90,118 C120,180 150,26 180,90 C210,150 240,34 280,105 C320,34 360,90 400,57"
+              fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <line x1="220" y1="90" x2="220" y2="190" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-dasharray="4 5"/>
+        <circle cx="220" cy="90" r="9" fill="#fff"/>
+        <circle cx="220" cy="90" r="5" fill="#1c1c1e"/>
+      </svg>
+      <div class="point-label">23°</div>
+    </div>
+    <div class="winds">
+      <span>10.4km/h</span><span>11.0km/h</span><span>12.6km/h</span><span>13.0km/h</span>
+    </div>
+
+    <div class="section-title">Nearby Locations</div>
+    <div class="nearby">
+      <div>
+        <div class="temp">22°C</div>
+        <div class="city">San Diego</div>
+        <div class="meta"><span>10.4km/h</span><span>Clear Sky</span></div>
+      </div>
+      <div class="e">🌦️</div>
+    </div>
+  </section>
+
+  <!-- ================= MAP ================= -->
+  <section id="screen-map" class="screen" style="display:none;flex-direction:column;overflow:hidden;padding-bottom:110px">
+    <div class="topbar">
+      <button class="icon-btn" aria-label="back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="title">Map</div>
+      <button class="icon-btn" aria-label="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </button>
+    </div>
+
+    <div class="map-summary">
+      <div class="e">🌦️</div>
+      <div>
+        <div class="temp">22°C</div>
+        <div class="city">Asuncion</div>
+        <div class="date">Today, 12 March</div>
+      </div>
+      <div class="side">
+        <div class="mini-icons"><span>💨</span><span>🌧️</span><span>💧</span></div>
+        <div class="mini-stats">
+          Wind Speed <b>12km/h</b>
+          Chance Of Rain <b>65%</b>
+          Humidity <b>70%</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-area">
+      <div class="legend">
+        <div class="lbls">
+          <span>60</span><span>40</span><span class="now">Now</span><span>20</span>
+          <span>10</span><span>5</span><span>0</span><span>Kt</span>
+        </div>
+        <div class="bar"></div>
+      </div>
+      <div class="map-btns">
+        <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 3v18"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
+      <div class="marker"></div>
+    </div>
+  </section>
+
+  <!-- ================= NAV ================= -->
+  <nav class="navbar">
+    <button class="nav-btn active" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg></button>
+    <button class="nav-btn" data-nav="target"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button class="nav-btn" data-nav="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
+    <button class="nav-btn" data-nav="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+  </nav>
+</div>
+
+<script>
+  const screens = { home:'screen-home', forecast:'screen-forecast', map:'screen-map' };
+  let current = 'home';
+
+  function show(name) {
+    current = name;
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.remove('active');
+      s.style.display = 'none';
+    });
+    const el = document.getElementById(screens[name]);
+    el.style.display = name === 'map' ? 'flex' : 'block';
+    requestAnimationFrame(() => el.classList.add('active'));
+
+    // nav state: map screen -> pin active, else home
+    const navKey = name === 'map' ? 'map' : 'home';
+    document.querySelectorAll('.nav-btn').forEach(b =>
+      b.classList.toggle('active', b.dataset.nav === navKey));
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.nav === 'map') show('map');
+    else show('home');
+  }));
+  document.getElementById('btn-forecast').addEventListener('click', () => show('forecast'));
+  document.getElementById('btn-back').addEventListener('click', () => show('home'));
+
+  // Day / Month toggle
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+  }));
+</script>
+</body>
+</html>
