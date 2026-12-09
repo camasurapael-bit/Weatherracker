@@ -37,28 +37,27 @@
     </div>
     <div class="status" id="status"></div>
 
-    <div class="hero t-clear-day" id="hero">
-      <div class="wx" id="h-emoji">⛅</div>
+    <div class="hero" id="hero">
+      <div class="wx ic" id="h-emoji"></div>
       <div class="temp-big" id="h-temp">--<sup>°C</sup></div>
       <div class="cond" id="h-cond">Loading...</div>
       <div class="date" id="h-date">&nbsp;</div>
-      <div class="hint">Tap the temperature to switch °C / °F</div>
     </div>
 
-    <div id="alerts"></div>
-
     <div class="stats">
-      <div class="stat"><div class="e">💨</div><div class="l">Wind Speed</div><div class="v" id="s-wind">--</div></div>
-      <div class="stat"><div class="e">🌧️</div><div class="l">Chance Of Rain</div><div class="v" id="s-rain">--</div></div>
-      <div class="stat"><div class="e">💧</div><div class="l">Humidity</div><div class="v" id="s-hum">--</div></div>
+      <div class="stat"><div class="e ic" id="i-wind"></div><div class="l">Wind Speed</div><div class="v" id="s-wind">--</div></div>
+      <div class="stat"><div class="e ic" id="i-rain"></div><div class="l">Chance Of Rain</div><div class="v" id="s-rain">--</div></div>
+      <div class="stat"><div class="e ic" id="i-hum"></div><div class="l">Humidity</div><div class="v" id="s-hum">--</div></div>
     </div>
 
     <div class="hourly" id="hourly"></div>
 
+    <div id="alerts-wrap"><div class="section-title">Advisories</div><div id="alerts"></div></div>
+
     <div class="section-title">Details</div>
     <div class="details" id="details"></div>
 
-    <div class="foot-note">Weather data: Open-Meteo.com · Map: OpenStreetMap contributors</div>
+    <div class="foot-note"><span class="upd" id="foot-upd"></span><br>Weather: Open-Meteo.com · Map: OpenStreetMap contributors<br>Tap the big temperature to switch °C / °F</div>
   </section>
 
   <!-- ================= FORECAST ================= -->
@@ -134,47 +133,48 @@
       <button type="submit">Go</button>
     </form>
 
-    <div class="map-summary loading" id="map-summary">
-      <div class="e" id="ms-emoji">🌦️</div>
-      <div>
-        <div class="temp" id="ms-temp">--°C</div>
-        <div class="city" id="ms-city">Weather</div>
-        <div class="date" id="ms-date">Today</div>
-      </div>
-      <div class="side">
-        <div class="mini-icons"><span>💨</span><span>🌧️</span><span>💧</span></div>
-        <div class="mini-stats">
-          Wind Speed <b id="ms-wind">--</b>
-          Chance Of Rain <b id="ms-rain">--</b>
-          Humidity <b id="ms-hum">--</b>
-        </div>
-      </div>
-    </div>
-
-    <div class="map-area">
+    <div class="map-area dark" id="map-area">
       <div id="map"></div>
 
-      <div class="legend" id="legend">
-        <div class="lbls"><span>Heavy</span><span>Rain</span><span>Light</span></div>
-        <div class="bar"></div>
+      <!-- weather card floating over the map -->
+      <div class="map-summary loading" id="map-summary">
+        <div class="ms-top">
+          <div class="ms-icon ic" id="ms-emoji"></div>
+          <div class="ms-info">
+            <div class="temp" id="ms-temp">--<sup>°C</sup></div>
+            <div class="city" id="ms-city">Weather</div>
+            <div class="date" id="ms-date">Today</div>
+          </div>
+        </div>
+        <div class="ms-stats">
+          <div><div class="e ic" id="mi-wind"></div><div class="l">Wind Speed</div><div class="v" id="ms-wind">--</div></div>
+          <div><div class="e ic" id="mi-rain"></div><div class="l">Chance Of Rain</div><div class="v" id="ms-rain">--</div></div>
+          <div><div class="e ic" id="mi-hum"></div><div class="l">Humidity</div><div class="v" id="ms-hum">--</div></div>
+        </div>
       </div>
 
+      <!-- wind legend (knots) -->
+      <div class="legend" id="legend"></div>
+
       <div class="map-btns">
-        <button class="icon-btn" id="mb-set" aria-label="Use this place as my location">
-          <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><path d="M12 7.5v5M9.5 10h5"/></svg>
-        </button>
-        <button class="icon-btn" id="mb-center" aria-label="Recenter on pin">
+        <button class="icon-btn" id="mb-home" aria-label="Back to selected place">
           <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg>
         </button>
         <button class="icon-btn" id="mb-locate" aria-label="My location">
-          <svg viewBox="0 0 24 24"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 3v18"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
         </button>
-        <button class="icon-btn" id="mb-radar" aria-label="Rain radar">
-          <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 0 9.5z"/><path d="M9 21l1-2M13 21l1-2"/></svg>
+        <button class="icon-btn" id="mb-save" aria-label="Save this place">
+          <svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>
         </button>
-        <button class="icon-btn" id="mb-style" aria-label="Map style">
-          <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+        <button class="icon-btn" id="mb-menu" aria-label="Map layers">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span class="dot" id="menu-dot"></span>
         </button>
+        <div class="map-menu" id="map-menu">
+          <button id="mm-wind" class="on">Wind <i></i></button>
+          <button id="mm-radar">Rain radar <i></i></button>
+          <button id="mm-style">Light map <i></i></button>
+        </div>
       </div>
     </div>
   </section>
@@ -186,7 +186,7 @@
       <div class="ph"><b>Locations</b><button class="close" id="sheet-close" aria-label="Close">✕</button></div>
       <input type="search" id="p-search" placeholder="Search city (e.g. Cebu, Tokyo, Paris)" autocomplete="off" enterkeyhint="search">
       <div id="p-results"></div>
-      <button class="btn" id="p-geo">📍 Use my current location</button>
+      <button class="btn" id="p-geo">Use my current location</button>
 
       <div class="sub">Saved</div>
       <div id="p-saved"></div>
@@ -220,6 +220,7 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

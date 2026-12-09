@@ -64,20 +64,7 @@ const WMO_TEXT = {
   85: 'Snow showers', 86: 'Heavy snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm, hail', 99: 'Thunderstorm, hail'
 };
 const wxText = (c) => WMO_TEXT[c] || 'Unknown';
-function wxEmoji(c, isDay) {
-  const day = isDay !== 0;
-  if (c === 0) return day ? '☀️' : '🌙';
-  if (c === 1) return day ? '🌤️' : '🌙';
-  if (c === 2) return day ? '⛅' : '☁️';
-  if (c === 3) return '☁️';
-  if (c <= 48) return '🌫️';
-  if (c <= 57) return '🌦️';
-  if (c <= 67) return '🌧️';
-  if (c <= 77) return '❄️';
-  if (c <= 82) return day ? '🌦️' : '🌧️';
-  if (c <= 86) return '🌨️';
-  return '⛈️';
-}
+function wxEmoji(c, isDay) { return window.wxIcon(c, isDay); }
 function wxTheme(c, isDay) {
   if (c >= 95) return 'storm';
   if (c >= 71 && c <= 77 || c === 85 || c === 86) return 'snow';
@@ -305,12 +292,13 @@ function setStatus(html) {
   $('hr-status').innerHTML = html || '';
 }
 function renderStatus() {
-  if (state.failed) { setStatus('<span class="pill err">Can\'t load weather · tap to retry</span>'); return; }
-  if (!state.updated) { setStatus(''); return; }
-  const t = new Date(state.updated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (state.offline) setStatus('<span class="pill">Offline · showing data from ' + t + '</span>');
-  else setStatus('Updated ' + t + ' · tap to refresh');
+  const t = state.updated ? new Date(state.updated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  if (state.failed) setStatus('<span class="pill">Can\'t load weather · tap to retry</span>');
+  else if (state.offline && state.updated) setStatus('<span class="pill">Offline · showing data from ' + t + '</span>');
+  else setStatus('');
+  $('foot-upd').textContent = state.updated ? 'Updated ' + t + ' · tap to refresh' : '';
 }
+$('foot-upd').addEventListener('click', () => loadCurrent());
 
 function nowIdx() {
   const d = state.data;
@@ -347,8 +335,7 @@ function renderHome() {
   const feels = isNow ? c.apparent_temperature : H.apparent_temperature[i];
   const rain = H.precipitation_probability[i];
 
-  $('hero').className = 'hero t-' + wxTheme(code, isDay);
-  $('h-emoji').textContent = wxEmoji(code, isDay);
+  $('h-emoji').innerHTML = wxEmoji(code, isDay);
   $('h-temp').innerHTML = tNum(temp) + '<sup>' + tUnit() + '</sup>';
   $('h-cond').textContent = wxText(code);
   const stamp = isNow ? c.time : H.time[i];
@@ -367,12 +354,10 @@ function renderHome() {
     const hc = k === 0 ? c.weather_code : H.weather_code[j];
     const hd = k === 0 ? c.is_day : H.is_day[j];
     const ht = k === 0 ? c.temperature_2m : H.temperature_2m[j];
-    const pp = H.precipitation_probability[j];
     html += '<button class="hcard' + (k === state.selHour ? ' sel' : '') + '" data-k="' + k + '">' +
       '<div class="t">' + (k === 0 ? 'Now' : hhmm(H.time[j])) + '</div>' +
       '<div class="d">' + tStr(ht) + '</div>' +
-      '<div class="e">' + wxEmoji(hc, hd) + '</div>' +
-      '<div class="p">' + (pp >= 20 ? '💧' + pp + '%' : '') + '</div></button>';
+      '<div class="e">' + wxEmoji(hc, hd) + '</div></button>';
   }
   $('hourly').innerHTML = html;
 
@@ -380,15 +365,15 @@ function renderHome() {
   const uv = H.uv_index[i] || 0;
   const aqi = state.aq && state.aq.current ? state.aq.current.us_aqi : null;
   const cells = [
-    ['🌡️', 'Feels like', tStr(feels), wxText(code)],
-    ['☀️', 'UV index', String(Math.round(uv)), uvLabel(uv)],
-    ['🍃', 'Air quality', aqi != null ? String(Math.round(aqi)) : '--', aqi != null ? aqiLabel(aqi) : 'Unavailable'],
-    ['🌧️', 'Rain today', (d.daily.precipitation_sum[0] || 0).toFixed(1) + ' mm', 'Chance ' + (d.daily.precipitation_probability_max[0] || 0) + '%'],
-    ['🌅', 'Sunrise', hhmm(d.daily.sunrise[0]), 'Local time'],
-    ['🌇', 'Sunset', hhmm(d.daily.sunset[0]), 'Local time']
+    ['', 'Feels like', tStr(feels), wxText(code)],
+    ['', 'UV index', String(Math.round(uv)), uvLabel(uv)],
+    ['', 'Air quality', aqi != null ? String(Math.round(aqi)) : '--', aqi != null ? aqiLabel(aqi) : 'Unavailable'],
+    ['', 'Rain today', (d.daily.precipitation_sum[0] || 0).toFixed(1) + ' mm', 'Chance ' + (d.daily.precipitation_probability_max[0] || 0) + '%'],
+    ['', 'Sunrise', hhmm(d.daily.sunrise[0]), 'Local time'],
+    ['', 'Sunset', hhmm(d.daily.sunset[0]), 'Local time']
   ];
   $('details').innerHTML = cells.map((x) =>
-    '<div class="dcell"><div class="dl"><span>' + x[0] + '</span>' + x[1] + '</div><div class="dv">' + x[2] +
+    '<div class="dcell"><div class="dl">' + x[1] + '</div><div class="dv">' + x[2] +
     '</div><div class="ds">' + x[3] + '</div></div>').join('');
 
   renderAlerts();
@@ -413,22 +398,22 @@ function computeAlerts() {
   const first = (fn) => { for (let i = i0; i < end; i++) if (fn(i)) return i; return -1; };
   const out = [];
   const st = first((i) => H.weather_code[i] >= 95);
-  if (st >= 0) out.push({ lvl: 'severe', icon: '⛈️', title: 'Thunderstorm possible',
+  if (st >= 0) out.push({ lvl: 'severe', icon: ICONS.storm(), title: 'Thunderstorm possible',
     text: 'Around ' + hhmm(H.time[st]) + '. Stay indoors, avoid open areas and unplug sensitive electronics.' });
   const hr = first((i) => [65, 67, 82].includes(H.weather_code[i]) || H.precipitation[i] >= 7.5);
-  if (hr >= 0) out.push({ lvl: 'warn', icon: '🌧️', title: 'Heavy rain expected',
+  if (hr >= 0) out.push({ lvl: 'warn', icon: ICONS.rain(), title: 'Heavy rain expected',
     text: 'Around ' + hhmm(H.time[hr]) + '. Watch for flooding in low-lying areas and allow extra travel time.' });
   const wd = first((i) => H.wind_gusts_10m[i] >= 60);
-  if (wd >= 0) out.push({ lvl: 'warn', icon: '🌬️', title: 'Strong wind gusts',
+  if (wd >= 0) out.push({ lvl: 'warn', icon: ICONS.wind(), title: 'Strong wind gusts',
     text: 'Gusts up to ' + wStr(Math.max.apply(null, H.wind_gusts_10m.slice(i0, end))) + '. Secure loose objects outdoors.' });
   const ht = first((i) => H.apparent_temperature[i] >= 38);
-  if (ht >= 0) out.push({ lvl: 'warn', icon: '🥵', title: 'Very hot conditions',
+  if (ht >= 0) out.push({ lvl: 'warn', icon: ICONS.sun(), title: 'Very hot conditions',
     text: 'Feels like ' + tStr(Math.max.apply(null, H.apparent_temperature.slice(i0, end))) + '. Drink water and limit midday sun.' });
   const uvI = first((i) => H.uv_index[i] >= 8);
-  if (uvI >= 0) out.push({ lvl: 'info', icon: '🧴', title: 'Very high UV',
+  if (uvI >= 0) out.push({ lvl: 'info', icon: ICONS.sun(), title: 'Very high UV',
     text: 'UV peaks near ' + hhmm(H.time[uvI]) + '. Use sunscreen, a hat, and seek shade.' });
   const aqi = state.aq && state.aq.current ? state.aq.current.us_aqi : null;
-  if (aqi != null && aqi > 100) out.push({ lvl: aqi > 150 ? 'warn' : 'info', icon: '😷', title: 'Air quality: ' + aqiLabel(aqi),
+  if (aqi != null && aqi > 100) out.push({ lvl: aqi > 150 ? 'warn' : 'info', icon: ICONS.fog(), title: 'Air quality: ' + aqiLabel(aqi),
     text: 'US AQI is ' + Math.round(aqi) + '. Sensitive groups should limit outdoor activity.' });
   return out;
 }
@@ -436,8 +421,9 @@ let alertsExpanded = false;
 function renderAlerts() {
   const all = computeAlerts();
   const list = alertsExpanded ? all : all.slice(0, 2);
+  $('alerts-wrap').style.display = all.length ? 'block' : 'none';
   $('alerts').innerHTML = list.map((a) =>
-    '<div class="alert sev-' + a.lvl + '"><div class="ai">' + a.icon + '</div><div><b>' + a.title + '</b><p>' + a.text + '</p></div></div>').join('') +
+    '<div class="alert sev-' + a.lvl + '"><div class="ai ic">' + a.icon + '</div><div><b>' + a.title + '</b><p>' + a.text + '</p></div></div>').join('') +
     (all.length > 2 ? '<button class="alerts-more" id="alerts-more">' + (alertsExpanded ? 'Show less' : 'Show ' + (all.length - 2) + ' more advisories') + '</button>' : '') +
     (all.length ? '<div class="alerts-note">Generated from forecast data. Not an official warning, so check your local weather agency.</div>' : '');
 }
@@ -486,8 +472,6 @@ function renderDayView() {
   const pts = temps.map((t, h) => [h / 23 * 400, 28 + (1 - (t - mn) / span) * 130]);
   const line = smoothPath(pts);
   $('chart-svg').innerHTML =
-    '<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
-    '<path d="' + line + ' L400,190 L0,190 Z" fill="url(#cg)"/>' +
     '<path d="' + line + '" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   window._chartPts = pts; window._chartTemps = temps;
   if (state.selDay === 0 && state.chartIdx === 12 && !state._chartTouched) state.chartIdx = Math.min(23, parseInt(d.current.time.slice(11, 13), 10));
@@ -495,14 +479,14 @@ function renderDayView() {
 
   // wind row at 00, 06, 12, 18 + 23
   const wh = [0, 6, 12, 18];
-  $('fc-winds').innerHTML = wh.map((h) => '<span>' + wStr(H.wind_speed_10m[base + h]) + '<i>' + String(h).padStart(2, '0') + ':00</i></span>').join('');
+  $('fc-winds').innerHTML = wh.map((h) => '<span data-h="' + h + '">' + wStr(H.wind_speed_10m[base + h]) + '</span>').join('');
+  placeCursor();
 
-  // summary chips
+  // summary line (plain text, no extra chips)
+  const sd = state.selDay;
   $('fc-sum').innerHTML =
-    '<span>⬆️ ' + tStr(D.temperature_2m_max[state.selDay]) + ' &nbsp; ⬇️ ' + tStr(D.temperature_2m_min[state.selDay]) + '</span>' +
-    '<span>💧 ' + (D.precipitation_probability_max[state.selDay] || 0) + '% · ' + (D.precipitation_sum[state.selDay] || 0).toFixed(1) + ' mm</span>' +
-    '<span>🌅 ' + hhmm(D.sunrise[state.selDay]) + ' &nbsp; 🌇 ' + hhmm(D.sunset[state.selDay]) + '</span>' +
-    '<span>' + wxEmoji(D.weather_code[state.selDay], 1) + ' ' + wxText(D.weather_code[state.selDay]) + '</span>';
+    wxText(D.weather_code[sd]) + ' · High ' + tStr(D.temperature_2m_max[sd]) + ' · Low ' + tStr(D.temperature_2m_min[sd]) +
+    '<br>Rain ' + (D.precipitation_probability_max[sd] || 0) + '% (' + (D.precipitation_sum[sd] || 0).toFixed(1) + ' mm) · Sunrise ' + hhmm(D.sunrise[sd]) + ' · Sunset ' + hhmm(D.sunset[sd]);
 }
 
 function placeCursor() {
@@ -513,8 +497,15 @@ function placeCursor() {
   const dot = $('c-dot'), line = $('c-line'), lab = $('c-label');
   dot.style.left = x + '%'; dot.style.top = y + '%';
   line.style.left = x + '%'; line.style.top = y + '%';
-  lab.style.left = Math.max(12, Math.min(88, x)) + '%'; lab.style.top = y + '%';
-  lab.innerHTML = tStr(temps[i]) + '<small>' + String(i).padStart(2, '0') + ':00</small>';
+  lab.textContent = tStr(temps[i]);
+  // label sits to the lower-right of the dot (flips to the left near the right edge)
+  lab.style.top = y + '%';
+  if (x > 68) { lab.style.left = x + '%'; lab.style.transform = 'translate(calc(-100% - 16px), 10px)'; }
+  else { lab.style.left = x + '%'; lab.style.transform = 'translate(16px, 10px)'; }
+  const marks = [0, 6, 12, 18];
+  let best = 0;
+  marks.forEach((m, k) => { if (Math.abs(m - i) < Math.abs(marks[best] - i)) best = k; });
+  document.querySelectorAll('#fc-winds span').forEach((el, k) => el.classList.toggle('on', k === best));
 }
 
 (function chartInteraction() {
@@ -562,11 +553,11 @@ function renderMonthView() {
 
 /* nearby + saved */
 function placeCard(name, sub, cur, attrs) {
-  const t = cur ? tStr(cur.temperature_2m) : '--';
+  const t = cur ? tNum(cur.temperature_2m) : '--';
   const meta = cur ? '<span>' + wStr(cur.wind_speed_10m) + '</span><span>' + wxText(cur.weather_code) + '</span>' : '<span>Tap to open</span>';
-  return '<button class="nearby" ' + attrs + '><div><div class="temp">' + t.replace('°', '') + tUnit() +
-    '</div><div class="city">' + name + '</div><div class="meta">' + meta + '</div></div><div class="e">' +
-    (cur ? wxEmoji(cur.weather_code, cur.is_day) : '📍') + '</div></button>';
+  return '<button class="nearby" ' + attrs + '><div><div class="temp">' + t + '<sup>' + tUnit() +
+    '</sup></div><div class="city">' + name + '</div><div class="meta">' + meta + '</div></div><div class="e ic">' +
+    (cur ? wxEmoji(cur.weather_code, cur.is_day) : ICONS.cloudy()) + '</div></button>';
 }
 function renderNearby() {
   const el = $('nearby-list');
@@ -619,7 +610,7 @@ function renderHourlyList() {
     const code = H.weather_code[j], pp = H.precipitation_probability[j];
     html += '<div class="hrow' + (k === 0 ? ' now' : '') + '"><div class="ht">' + (k === 0 ? 'Now' : hhmm(H.time[j])) + '</div>' +
       '<div class="he">' + wxEmoji(code, H.is_day[j]) + '</div><div class="hc"><b>' + wxText(code) + '</b>Feels ' + tStr(H.apparent_temperature[j]) + '</div>' +
-      '<div class="hp">' + (pp != null ? '💧' + pp + '%' : '') + '</div><div class="hw">' + wStr(H.wind_speed_10m[j]) + '</div>' +
+      '<div class="hp">' + (pp != null ? pp + '%' : '') + '</div><div class="hw">' + wStr(H.wind_speed_10m[j]) + '</div>' +
       '<div class="hd">' + tStr(k === 0 ? d.current.temperature_2m : H.temperature_2m[j]) + '</div></div>';
   }
   el.innerHTML = html;
@@ -695,14 +686,49 @@ $('set-wind').addEventListener('click', (e) => { const b = e.target.closest('but
 $('set-alerts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.alertsOn = b.dataset.v === '1'; LS.set('wx_alerts', state.alertsOn); syncSettings(); renderAll(); });
 
 /* =====================================================================
-   Map (Leaflet + OpenStreetMap data)
+   Map (Leaflet + OpenStreetMap data) with live wind arrows
    ===================================================================== */
 const TILES = {
-  dark:  { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', bg: '#0e0e10' },
+  dark:  { url: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', bg: '#050506' },
   light: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', bg: '#e9e6df' }
 };
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
-let map = null, pin = null, baseLayer = null, radarLayer = null, styleName = 'dark', mapReady = false, mapName = '';
+let map = null, pin = null, baseLayer = null, radarLayer = null, windGroup = null;
+let styleName = 'dark', mapReady = false, mapName = '', windOn = true, radarOn = false, pinWindKt = null;
+
+/* wind legend: 60 40 20 10 5 0 Kt, evenly spaced; colours match the capsule */
+const LEG_LABELS = [60, 40, 20, 10, 5, 0];
+const LEG_STOPS = [[0, '#b4b4ba'], [2 / 6, '#4fd37a'], [3 / 6, '#46c86a'], [4 / 6, '#8fb85a'], [5 / 6, '#a24cd6'], [1, '#bf5af2']];
+function legPos(kt) { // speed -> 0..1 down the capsule
+  const v = Math.max(0, Math.min(60, kt));
+  const sp = [60, 40, 20, 10, 5, 0], ps = [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6];
+  for (let i = 0; i < sp.length - 1; i++) if (v <= sp[i] && v >= sp[i + 1]) return ps[i] + (sp[i] - v) / (sp[i] - sp[i + 1]) * (ps[i + 1] - ps[i]);
+  return 5 / 6;
+}
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+function legColor(kt) {
+  const p = legPos(kt);
+  for (let i = 0; i < LEG_STOPS.length - 1; i++) {
+    const [p0, c0] = LEG_STOPS[i], [p1, c1] = LEG_STOPS[i + 1];
+    if (p >= p0 && p <= p1) {
+      const t = (p - p0) / (p1 - p0 || 1), a = hex(c0), b = hex(c1);
+      return 'rgb(' + a.map((x, k) => Math.round(x + (b[k] - x) * t)).join(',') + ')';
+    }
+  }
+  return LEG_STOPS[LEG_STOPS.length - 1][1];
+}
+function buildLegend() {
+  const el = $('legend');
+  el.style.background = 'linear-gradient(to bottom,' + LEG_STOPS.map((s) => s[1] + ' ' + (s[0] * 100).toFixed(0) + '%').join(',') + ')';
+  el.innerHTML = LEG_LABELS.map((n) => '<span>' + n + '</span>').join('') + '<span>Kt</span>' + '<div class="now" id="leg-now" style="display:none">Now</div>';
+}
+function moveLegendNow() {
+  const n = $('leg-now'); if (!n) return;
+  if (pinWindKt == null || !windOn) { n.style.display = 'none'; return; }
+  n.style.display = 'block';
+  // spans are evenly spread between padding edges; place the chip at the same proportion
+  n.style.top = 'calc(12px + (100% - 24px) * ' + legPos(pinWindKt).toFixed(3) + ' - 9px)';
+}
 
 function setBase(name) {
   styleName = name;
@@ -710,32 +736,73 @@ function setBase(name) {
   baseLayer = L.tileLayer(TILES[name].url, { subdomains: 'abcd', maxZoom: 19, attribution: ATTR }).addTo(map);
   baseLayer.bringToBack();
   $('map').style.background = TILES[name].bg;
+  $('map-area').classList.toggle('dark', name === 'dark');
+  updateDots();
+}
+/* zoomed-out dark map is drawn as a dot matrix, like the design */
+function updateDots() {
+  $('map-area').classList.toggle('dotted', styleName === 'dark' && map && map.getZoom() <= 6);
 }
 
 function initMap() {
-  if (mapReady) {
-    setTimeout(() => map.invalidateSize(), 60);
-    return;
-  }
+  if (mapReady) { setTimeout(() => map.invalidateSize(), 60); return; }
   if (typeof L === 'undefined') { toast('Map failed to load'); return; }
   mapReady = true;
+  buildLegend();
   const p = state.place;
-  map = L.map('map', { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([p.lat, p.lng], 9);
+  map = L.map('map', { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 3 }).setView([p.lat, p.lng], 6);
   setBase('dark');
+  windGroup = L.layerGroup().addTo(map);
   pin = L.marker([p.lat, p.lng], {
-    icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })
+    icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000
   }).addTo(map);
   map.on('click', (e) => selectPlace(e.latlng.lat, e.latlng.lng, null, false));
-  setTimeout(() => map.invalidateSize(), 60);
+  map.on('zoomend', updateDots);
+  let t; map.on('moveend', () => { clearTimeout(t); t = setTimeout(loadWind, 500); });
+  setTimeout(() => { map.invalidateSize(); loadWind(); }, 80);
   selectPlace(p.lat, p.lng, p.name, false);
 }
 
+/* live wind: one multi-point Open-Meteo request over a grid of the visible area */
+const ARROW = '<svg viewBox="0 0 24 24"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="rgba(0,0,0,.45)" stroke-width="1" stroke-linejoin="round"/></svg>';
+let windSeq = 0;
+async function loadWind() {
+  if (!map || !windOn || !windGroup) return;
+  const seq = ++windSeq, b = map.getBounds(), cols = 4, rows = 5, lats = [], lngs = [];
+  const h = b.getNorth() - b.getSouth(), w = b.getEast() - b.getWest();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    lats.push(+(b.getSouth() + h * (0.14 + 0.72 * r / (rows - 1))).toFixed(3));
+    lngs.push(+(b.getWest() + w * (0.18 + 0.7 * c / (cols - 1))).toFixed(3));
+  }
+  try {
+    const j = await fetch(FC_URL + '?latitude=' + lats.join(',') + '&longitude=' + lngs.join(',') +
+      '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=auto').then((r) => r.json());
+    if (seq !== windSeq || !windOn) return;
+    const arr = Array.isArray(j) ? j : [j];
+    windGroup.clearLayers();
+    arr.forEach((o, i) => {
+      if (!o || !o.current) return;
+      const kt = o.current.wind_speed_10m, dir = o.current.wind_direction_10m;
+      const html = '<div class="warrow" style="color:' + legColor(kt) + ';transform:rotate(' + (dir + 180) + 'deg)">' + ARROW + '</div>';
+      L.marker([lats[i], lngs[i]], { interactive: false, keyboard: false,
+        icon: L.divIcon({ className: '', html, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(windGroup);
+    });
+  } catch (e) { /* offline: keep whatever arrows are already drawn */ }
+}
+
 let selectSeq = 0;
+function isSavedAt(lat, lng) { return state.saved.some((s) => distKm(s.lat, s.lng, lat, lng) <= 8); }
+function syncHeart() {
+  if (!pin) return;
+  const ll = pin.getLatLng();
+  $('mb-save').classList.toggle('active', isSavedAt(ll.lat, ll.lng));
+}
 async function selectPlace(lat, lng, name, fly) {
   if (!mapReady) return;
   const seq = ++selectSeq;
   pin.setLatLng([lat, lng]);
-  if (fly) map.flyTo([lat, lng], Math.max(map.getZoom(), 9), { duration: .9 });
+  syncHeart();
+  if (fly) map.flyTo([lat, lng], Math.max(map.getZoom(), 6), { duration: .9 });
   else if (!map.getBounds().contains([lat, lng])) map.panTo([lat, lng]);
 
   const sum = $('map-summary');
@@ -754,18 +821,21 @@ async function selectPlace(lat, lng, name, fly) {
   if (wx && wx.current) {
     const c = wx.current, hr = parseInt(c.time.slice(11, 13), 10);
     const probs = (wx.hourly && wx.hourly.precipitation_probability) || [];
-    $('ms-emoji').textContent = wxEmoji(c.weather_code, c.is_day);
-    $('ms-temp').textContent = tNum(c.temperature_2m) + tUnit();
+    $('ms-emoji').innerHTML = wxEmoji(c.weather_code, c.is_day);
+    $('ms-temp').innerHTML = tNum(c.temperature_2m) + '<sup>' + tUnit() + '</sup>';
     $('ms-wind').textContent = wStr(c.wind_speed_10m);
     $('ms-hum').textContent = Math.round(c.relative_humidity_2m) + '%';
     $('ms-rain').textContent = probs[hr] != null ? probs[hr] + '%' : '--';
     $('ms-date').textContent = 'Today, ' + fmtDM(c.time);
+    pinWindKt = c.wind_speed_10m * 0.539957;
+    moveLegendNow();
   } else {
     toast('Weather data unavailable');
   }
   sum.classList.remove('loading');
 }
 
+/* search */
 $('map-search-btn').addEventListener('click', () => {
   const row = $('search-row');
   row.classList.toggle('open');
@@ -787,7 +857,10 @@ $('search-row').addEventListener('submit', async (e) => {
   } catch (err) { toast('Search failed. Check your connection.'); }
 });
 
-$('mb-center').addEventListener('click', () => { if (pin) map.flyTo(pin.getLatLng(), Math.max(map.getZoom(), 9), { duration: .7 }); });
+/* side buttons: home / my location / save (heart) / layers menu */
+$('mb-home').addEventListener('click', () => {
+  if (pin) map.flyTo(pin.getLatLng(), Math.max(map.getZoom(), 6), { duration: .7 });
+});
 $('mb-locate').addEventListener('click', () => {
   if (!navigator.geolocation) { toast('Location not supported'); return; }
   toast('Finding your location...');
@@ -796,25 +869,51 @@ $('mb-locate').addEventListener('click', () => {
     () => toast('Location permission denied'),
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 });
-$('mb-style').addEventListener('click', () => {
-  setBase(styleName === 'dark' ? 'light' : 'dark');
-  $('mb-style').classList.toggle('on', styleName === 'light');
-});
-$('mb-set').addEventListener('click', () => {
+$('mb-save').addEventListener('click', () => {
   if (!pin) return;
+  const ll = pin.getLatLng();
+  if (isSavedAt(ll.lat, ll.lng)) {
+    if (state.saved.length <= 1) { toast('Keep at least one saved place'); return; }
+    state.saved = state.saved.filter((s) => distKm(s.lat, s.lng, ll.lat, ll.lng) > 8);
+    toast('Removed from saved');
+  } else {
+    state.saved.unshift({ name: mapName || 'Selected spot', sub: '', lat: ll.lat, lng: ll.lng });
+    state.saved = state.saved.slice(0, 12);
+    toast('Saved ' + (mapName || 'place'));
+  }
+  LS.set('wx_saved', state.saved);
+  syncHeart(); renderSheetLists();
+});
+/* tap the weather card to make that place your main location */
+$('map-summary').addEventListener('click', () => {
+  if (!pin || $('map-summary').classList.contains('loading')) return;
   const ll = pin.getLatLng();
   setPlace({ name: mapName || 'Selected spot', sub: '', lat: ll.lat, lng: ll.lng });
   toast('Set as your location');
   show('home');
 });
 
-let radarOn = false;
-$('mb-radar').addEventListener('click', async () => {
-  const btn = $('mb-radar');
+const menu = $('map-menu');
+$('mb-menu').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#map-menu')) menu.classList.remove('open'); });
+
+$('mm-wind').addEventListener('click', (e) => {
+  windOn = !windOn;
+  e.currentTarget.classList.toggle('on', windOn);
+  $('legend').classList.toggle('off', !windOn);
+  if (windOn) loadWind(); else if (windGroup) windGroup.clearLayers();
+  moveLegendNow();
+});
+$('mm-style').addEventListener('click', (e) => {
+  setBase(styleName === 'dark' ? 'light' : 'dark');
+  e.currentTarget.classList.toggle('on', styleName === 'light');
+});
+$('mm-radar').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
   if (radarOn) {
     if (radarLayer) map.removeLayer(radarLayer);
     radarLayer = null; radarOn = false;
-    btn.classList.remove('on'); $('legend').classList.remove('show');
+    btn.classList.remove('on'); $('menu-dot').classList.remove('on');
     return;
   }
   try {
@@ -825,7 +924,7 @@ $('mb-radar').addEventListener('click', async () => {
     const last = frames[frames.length - 1];
     radarLayer = L.tileLayer(meta.host + last.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: .75, maxNativeZoom: 7, maxZoom: 19, zIndex: 5 }).addTo(map);
     radarOn = true;
-    btn.classList.add('on'); $('legend').classList.add('show');
+    btn.classList.add('on'); $('menu-dot').classList.add('on');
   } catch (err) { toast('Radar unavailable right now'); }
 });
 
@@ -841,6 +940,9 @@ window.addEventListener('online', () => loadCurrent());
 window.addEventListener('offline', () => { state.offline = true; renderStatus(); });
 
 (function boot() {
+  $('i-wind').innerHTML = $('mi-wind').innerHTML = ICONS.wind();
+  $('i-rain').innerHTML = $('mi-rain').innerHTML = ICONS.rainCloud();
+  $('i-hum').innerHTML = $('mi-hum').innerHTML = ICONS.drop();
   syncSettings();
   primeFromCache();
   renderAll();

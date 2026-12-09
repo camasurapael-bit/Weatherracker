@@ -29,13 +29,14 @@ Must be opened over **HTTPS** (Vercel already is).
 - **Weather advisories:** thunderstorm, heavy rain, strong wind, extreme heat, high UV, poor air quality. These are generated from forecast data, not official warnings.
 - **Details:** feels-like, UV index, air quality, rain today, sunrise, sunset.
 - **Offline:** last loaded weather is cached per place and shown with an "Offline" badge when there is no internet. Viewed map tiles are cached too.
-- **Dynamic look:** the main card changes colour for clear/night/cloudy/rain/storm/fog/snow, and emoji switch between day and night.
-- **Map:** real interactive map (Leaflet + OpenStreetMap/CARTO tiles, bundled locally in `vendor/leaflet`). Tap to pick a place, search, use your location, rain radar, dark/light style, and "set as my location".
+- **Design:** matches the reference mockup (neutral dark cards, 3D-style weather icons that switch between day and night, white-pill nav bar).
+- **Map:** real interactive map (Leaflet + OpenStreetMap/CARTO tiles, bundled locally in `vendor/leaflet`) with live wind arrows and the knots legend. Side buttons: back to pin, my location, save (heart), layers menu (wind, rain radar, light map). Tap the map to pick a place, search with the magnifier, tap the weather card to make that place your main location.
 
 ## Files
 - `index.html` — page markup (4 screens + nav + locations sheet)
 - `style.css` — all styling
 - `app.js` — all app logic (data, rendering, map, settings)
+- `icons.js` — the weather icons (inline SVG, no image files)
 - `manifest.webmanifest` — makes it installable (standalone display)
 - `sw.js` — service worker (offline shell + cached map tiles)
 - `icons/` — app icons (normal + maskable) generated from `app_icon.png`

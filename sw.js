@@ -1,5 +1,5 @@
 /* Weather PWA service worker */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = 'weather-shell-' + VERSION;
 const TILE_CACHE = 'weather-tiles-' + VERSION;
 const MAX_TILES = 300;
@@ -9,6 +9,7 @@ const SHELL = [
   '/index.html',
   '/style.css',
   '/app.js',
+  '/icons.js',
   '/manifest.webmanifest',
   '/app_icon.png',
   '/icons/icon-192.png',
