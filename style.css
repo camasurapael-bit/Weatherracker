@@ -194,12 +194,8 @@ button { font-family:inherit; }
 .leaflet-control-attribution { background:rgba(0,0,0,.55) !important; color:#aaa !important; font-size:9px !important; }
 .leaflet-control-attribution a { color:#ccc !important; }
 .leaflet-control-zoom { display:none; }
-/* zoomed-out dark map: tiles are drawn as a dot matrix (like the design); markers stay on top */
-.map-area.dark.dotted .leaflet-tile-pane {
-  -webkit-mask-image:radial-gradient(circle at center,#000 1.7px,transparent 2.2px); -webkit-mask-size:7px 7px;
-  mask-image:radial-gradient(circle at center,#000 1.7px,transparent 2.2px); mask-size:7px 7px;
-  filter:grayscale(1) brightness(2.6) contrast(1.5);
-}
+/* dot-matrix world canvas sits under every Leaflet pane (markers, arrows) */
+.dot-canvas { position:absolute; left:0; top:0; z-index:1; pointer-events:none; transition:opacity .35s ease; }
 .pin {
   width:18px; height:18px; border-radius:50%; background:#ff9f0a; border:3px solid #fff;
   box-shadow:0 0 0 6px rgba(255,159,10,.28), 0 0 18px #ff9f0a;
@@ -250,7 +246,7 @@ button { font-family:inherit; }
 .map-menu button.on i { background:#30d158; }
 .map-menu button.on i::after { left:16px; }
 
-.warrow { width:26px; height:26px; }
+.warrow { width:22px; height:22px; opacity:.92; }
 .warrow svg { width:100%; height:100%; display:block; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 
 /* ---------- toast ---------- */

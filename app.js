@@ -689,9 +689,10 @@ $('set-alerts').addEventListener('click', (e) => { const b = e.target.closest('b
    Map (Leaflet + OpenStreetMap data) with live wind arrows
    ===================================================================== */
 const TILES = {
-  dark:  { url: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', bg: '#050506' },
-  light: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', bg: '#e9e6df' }
+  dark:  { url: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', bg: '#050506', minZoom: 7 },
+  light: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', bg: '#e9e6df', minZoom: 0 }
 };
+const DOT_MAX_ZOOM = 6;   // below this the dark map is a dot-matrix world (no tiles needed)
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 let map = null, pin = null, baseLayer = null, radarLayer = null, windGroup = null;
 let styleName = 'dark', mapReady = false, mapName = '', windOn = true, radarOn = false, pinWindKt = null;
@@ -733,16 +734,58 @@ function moveLegendNow() {
 function setBase(name) {
   styleName = name;
   if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = L.tileLayer(TILES[name].url, { subdomains: 'abcd', maxZoom: 19, attribution: ATTR }).addTo(map);
+  baseLayer = L.tileLayer(TILES[name].url, { subdomains: 'abcd', maxZoom: 19, minZoom: TILES[name].minZoom, attribution: ATTR }).addTo(map);
   baseLayer.bringToBack();
   $('map').style.background = TILES[name].bg;
   $('map-area').classList.toggle('dark', name === 'dark');
   updateDots();
 }
-/* zoomed-out dark map is drawn as a dot matrix, like the design */
-function updateDots() {
-  $('map-area').classList.toggle('dotted', styleName === 'dark' && map && map.getZoom() <= 6);
+/* ---- dot-matrix world (land mask from land.png, drawn on a canvas under the markers) ---- */
+let landImg = null, landW = 0, landH = 0, dotCanvas = null, dotRaf = 0;
+function loadLand() {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = landW = img.width; c.height = landH = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    landImg = x.getImageData(0, 0, landW, landH).data;
+    drawDots();
+  };
+  img.src = 'land.png';
 }
+function isLand(lat, lng) {
+  lng = ((lng + 180) % 360 + 360) % 360 - 180;
+  const x = Math.min(landW - 1, Math.floor((lng + 180) / 360 * landW)), y = Math.floor((90 - lat) / 180 * landH);
+  return y >= 0 && y < landH && landImg[(y * landW + x) * 4] > 128;
+}
+function drawDots() {
+  if (!map || !dotCanvas) return;
+  const show = styleName === 'dark' && map.getZoom() <= DOT_MAX_ZOOM;
+  dotCanvas.style.opacity = show ? 1 : 0;
+  if (!show || !landImg) return;
+  const sz = map.getSize(), dpr = window.devicePixelRatio || 1;
+  if (dotCanvas.width !== sz.x * dpr || dotCanvas.height !== sz.y * dpr) {
+    dotCanvas.width = sz.x * dpr; dotCanvas.height = sz.y * dpr;
+    dotCanvas.style.width = sz.x + 'px'; dotCanvas.style.height = sz.y + 'px';
+  }
+  const ctx = dotCanvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, sz.x, sz.y);
+  const step = 8;
+  // anchor the grid to the map origin so dots slide with the land instead of shimmering
+  const o = map.getPixelOrigin(), pan = map._getMapPanePos();
+  const ox = ((o.x - pan.x) % step + step) % step, oy = ((o.y - pan.y) % step + step) % step;
+  ctx.fillStyle = '#434347';
+  ctx.beginPath();
+  for (let y = -oy + step / 2; y < sz.y + step; y += step) {
+    for (let x = -ox + step / 2; x < sz.x + step; x += step) {
+      const ll = map.containerPointToLatLng([x, y]);
+      if (isLand(ll.lat, ll.lng)) { ctx.moveTo(x + 1.9, y); ctx.arc(x, y, 1.9, 0, 6.2832); }
+    }
+  }
+  ctx.fill();
+}
+function queueDots() { if (!dotRaf) dotRaf = requestAnimationFrame(() => { dotRaf = 0; drawDots(); }); }
+function updateDots() { drawDots(); }
 
 function initMap() {
   if (mapReady) { setTimeout(() => map.invalidateSize(), 60); return; }
@@ -750,7 +793,11 @@ function initMap() {
   mapReady = true;
   buildLegend();
   const p = state.place;
-  map = L.map('map', { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 3 }).setView([p.lat, p.lng], 6);
+  map = L.map('map', { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 2, zoomSnap: 0.5 }).setView([p.lat, p.lng], 4);
+  dotCanvas = document.createElement('canvas');
+  dotCanvas.className = 'dot-canvas';
+  map.getContainer().insertBefore(dotCanvas, map.getPane('mapPane'));
+  loadLand();
   setBase('dark');
   windGroup = L.layerGroup().addTo(map);
   pin = L.marker([p.lat, p.lng], {
@@ -758,6 +805,7 @@ function initMap() {
   }).addTo(map);
   map.on('click', (e) => selectPlace(e.latlng.lat, e.latlng.lng, null, false));
   map.on('zoomend', updateDots);
+  map.on('move zoom resize', queueDots);
   let t; map.on('moveend', () => { clearTimeout(t); t = setTimeout(loadWind, 500); });
   setTimeout(() => { map.invalidateSize(); loadWind(); }, 80);
   selectPlace(p.lat, p.lng, p.name, false);
@@ -785,7 +833,7 @@ async function loadWind() {
       const kt = o.current.wind_speed_10m, dir = o.current.wind_direction_10m;
       const html = '<div class="warrow" style="color:' + legColor(kt) + ';transform:rotate(' + (dir + 180) + 'deg)">' + ARROW + '</div>';
       L.marker([lats[i], lngs[i]], { interactive: false, keyboard: false,
-        icon: L.divIcon({ className: '', html, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(windGroup);
+        icon: L.divIcon({ className: '', html, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(windGroup);
     });
   } catch (e) { /* offline: keep whatever arrows are already drawn */ }
 }
@@ -802,7 +850,7 @@ async function selectPlace(lat, lng, name, fly) {
   const seq = ++selectSeq;
   pin.setLatLng([lat, lng]);
   syncHeart();
-  if (fly) map.flyTo([lat, lng], Math.max(map.getZoom(), 6), { duration: .9 });
+  if (fly) map.flyTo([lat, lng], Math.max(map.getZoom(), 4), { duration: .9 });
   else if (!map.getBounds().contains([lat, lng])) map.panTo([lat, lng]);
 
   const sum = $('map-summary');
@@ -859,7 +907,7 @@ $('search-row').addEventListener('submit', async (e) => {
 
 /* side buttons: home / my location / save (heart) / layers menu */
 $('mb-home').addEventListener('click', () => {
-  if (pin) map.flyTo(pin.getLatLng(), Math.max(map.getZoom(), 6), { duration: .7 });
+  if (pin) map.flyTo(pin.getLatLng(), Math.max(map.getZoom(), 4), { duration: .7 });
 });
 $('mb-locate').addEventListener('click', () => {
   if (!navigator.geolocation) { toast('Location not supported'); return; }
