@@ -1,7 +1,7 @@
 * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 :root {
   --card:#1c1c1e; --card-soft:#232326; --grey:#8e8e93;
-  --cardg:linear-gradient(160deg,#28282b 0%,#1a1a1c 100%);
+  --cardg:linear-gradient(125deg,#141415 0%,#1d1d1f 48%,#2b2b2e 100%);
   --white:#ffffff;
   --safe-top:env(safe-area-inset-top, 0px);
   --safe-bottom:env(safe-area-inset-bottom, 0px);
@@ -59,7 +59,9 @@ button { font-family:inherit; }
   background:var(--cardg); border-radius:28px; padding:22px 16px 26px;
   display:flex; flex-direction:column; align-items:center;
 }
-.hero .wx { width:150px; height:150px; filter:drop-shadow(0 8px 26px rgba(255,255,255,.08)); }
+.hero .wx { width:188px; height:188px; margin:-6px 0 -8px; }
+/* soft white halo behind the glossy 3D icons, like the design */
+.hero .wx, .nearby .e, .ms-icon { filter:drop-shadow(0 0 12px rgba(255,255,255,.42)) drop-shadow(0 0 30px rgba(255,255,255,.16)); }
 .temp-big { font-size:92px; font-weight:700; line-height:1; margin-top:6px; cursor:pointer; letter-spacing:-2px; }
 .temp-big sup { font-size:34px; font-weight:500; letter-spacing:0; vertical-align:top; position:relative; top:8px; margin-left:2px; }
 .cond { font-size:22px; font-weight:600; margin-top:8px; text-align:center; }
@@ -71,16 +73,21 @@ button { font-family:inherit; }
 .stat .l { color:var(--grey); font-size:13px; margin-top:6px; }
 .stat .v { font-size:16px; font-weight:600; margin-top:2px; }
 
-.hourly { display:flex; gap:12px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+.hourly {
+  display:flex; gap:12px; overflow-x:auto; scrollbar-width:none;
+  /* bleed to the screen edges and leave room for the glow so it is never clipped into a box */
+  margin:-30px -16px -10px; padding:30px 16px 10px; scroll-padding:0 16px;
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 72%,rgba(0,0,0,.28) 100%); mask-image:linear-gradient(90deg,#000 0,#000 72%,rgba(0,0,0,.28) 100%);
+}
 .hourly::-webkit-scrollbar { display:none; }
 .hcard {
-  min-width:82px; border-radius:22px; background:var(--cardg); border:none; color:#fff;
+  flex-shrink:0; min-width:82px; border-radius:22px; background:var(--cardg); border:none; color:#fff;
   padding:14px 8px 16px; display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer;
 }
 .hcard .t { color:var(--grey); font-size:14px; }
 .hcard .d { font-size:24px; font-weight:700; }
-.hcard .e { width:36px; height:36px; }
-.hcard.sel { background:#fff; box-shadow:0 0 26px rgba(255,255,255,.18); }
+.hcard .e { width:42px; height:42px; }
+.hcard.sel { background:#fff; box-shadow:0 0 22px rgba(255,255,255,.16); }
 .hcard.sel .t { color:#666; }
 .hcard.sel .d { color:#000; }
 
@@ -152,11 +159,11 @@ button { font-family:inherit; }
   background:var(--cardg); border-radius:24px; padding:20px 20px 20px 22px; margin-bottom:12px; cursor:pointer; border:none; width:100%; color:#fff; text-align:left;
   display:flex; align-items:center; justify-content:space-between;
 }
-.nearby .temp { font-size:46px; font-weight:700; line-height:1; letter-spacing:-1px; }
+.nearby .temp { font-size:50px; font-weight:700; line-height:1; letter-spacing:-1px; background:linear-gradient(140deg,#ffffff 5%,#8f8f93 95%); -webkit-background-clip:text; background-clip:text; color:transparent; width:max-content; }
 .nearby .temp sup { font-size:20px; font-weight:500; letter-spacing:0; vertical-align:top; position:relative; top:4px; margin-left:2px; }
 .nearby .city { font-size:20px; font-weight:600; margin-top:8px; }
 .nearby .meta { color:var(--grey); font-size:14px; margin-top:6px; display:flex; gap:14px; }
-.nearby .e { width:104px; height:104px; flex-shrink:0; }
+.nearby .e { width:124px; height:124px; flex-shrink:0; margin:-8px -4px -8px 0; }
 .empty-note { color:var(--grey); font-size:13px; padding:4px 2px 12px; }
 
 /* ---------- hourly screen ---------- */
@@ -195,6 +202,7 @@ button { font-family:inherit; }
 .leaflet-control-attribution a { color:#ccc !important; }
 .leaflet-control-zoom { display:none; }
 /* dot-matrix world canvas sits under every Leaflet pane (markers, arrows) */
+.land-canvas { position:absolute; left:0; top:0; z-index:0; pointer-events:none; transition:opacity .35s ease; filter:blur(.7px); }
 .dot-canvas { position:absolute; left:0; top:0; z-index:1; pointer-events:none; transition:opacity .35s ease; }
 .pin {
   width:18px; height:18px; border-radius:50%; background:#ff9f0a; border:3px solid #fff;
@@ -208,7 +216,7 @@ button { font-family:inherit; }
 }
 .map-summary.loading { opacity:.7; }
 .ms-top { display:flex; align-items:center; gap:6px; }
-.ms-icon { width:116px; height:116px; flex-shrink:0; }
+.ms-icon { width:132px; height:132px; flex-shrink:0; margin:-4px 0 -8px -6px; }
 .ms-info { flex:1; text-align:center; min-width:0; }
 .ms-info .temp { font-size:58px; font-weight:700; line-height:1; letter-spacing:-1px; }
 .ms-info .temp sup { font-size:22px; font-weight:500; letter-spacing:0; vertical-align:top; position:relative; top:4px; margin-left:2px; }
@@ -220,20 +228,26 @@ button { font-family:inherit; }
 .ms-stats .l { font-size:11px; color:var(--grey); margin-top:4px; }
 .ms-stats .v { font-size:14px; font-weight:600; margin-top:1px; }
 
-/* wind legend (kt) — capsule on the left */
+/* wind legend (kt): glossy capsule, glass bubble for the current wind */
 .legend {
-  position:absolute; left:14px; top:262px; bottom:104px; max-height:340px; z-index:1000; width:34px; border-radius:17px;
+  position:absolute; left:14px; top:262px; bottom:104px; max-height:340px; z-index:1000; width:38px; border-radius:19px;
   display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:12px 0;
-  font-size:10px; font-weight:600; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.6); pointer-events:none;
-  box-shadow:0 6px 20px rgba(0,0,0,.4);
+  font-size:11px; font-weight:500; pointer-events:none;
+  box-shadow:0 6px 22px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.07);
 }
-.legend .now { position:absolute; left:3px; right:3px; height:18px; line-height:18px; text-align:center; background:rgba(0,0,0,.78); border-radius:9px; text-shadow:none; font-size:10px; }
+.legend .now {
+  position:absolute; left:-1px; right:-1px; height:62px; transform:translateY(-50%); border-radius:19px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+  background:linear-gradient(to bottom,#5a5a5f 0%,#2a2a2d 45%,#0e0e10 100%); border:1px solid rgba(255,255,255,.34);
+  color:#fff; font-size:11px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.55);
+}
+.legend .now b { font-size:12px; }
 .legend.off { display:none; }
 
 .map-btns { position:absolute; right:14px; top:262px; z-index:1000; display:flex; flex-direction:column; gap:12px; }
-.map-btns .icon-btn { width:50px; height:50px; border-radius:18px; background:rgba(40,40,44,.92); box-shadow:0 6px 18px rgba(0,0,0,.45); position:relative; }
+.map-btns .icon-btn { width:52px; height:52px; border-radius:20px; background:linear-gradient(125deg,#242426 0%,#3a3a3d 55%,#4a4a4e 100%); box-shadow:0 8px 20px rgba(0,0,0,.5); position:relative; }
 .map-btns .icon-btn.active svg { fill:#fff; }
-.map-btns .dot { position:absolute; top:9px; right:9px; width:9px; height:9px; border-radius:50%; background:#ff5a36; display:none; }
+.map-btns .dot { position:absolute; top:-3px; right:-3px; width:13px; height:13px; border-radius:50%; background:#ff5a36; display:none; box-shadow:0 0 8px rgba(255,90,54,.6); }
 .map-btns .dot.on { display:block; }
 .map-menu {
   display:none; position:absolute; right:62px; bottom:0; width:190px; padding:8px; border-radius:18px;
@@ -314,18 +328,19 @@ button { font-family:inherit; }
 /* ---------- bottom nav ---------- */
 .navbar {
   position:absolute; left:16px; right:16px; bottom:calc(16px + var(--safe-bottom)); z-index:1200;
-  background:rgba(35,35,38,.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-  border-radius:40px; padding:8px 10px;
+  background:linear-gradient(180deg,rgba(70,70,74,.62) 0%,rgba(28,28,31,.9) 100%); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.1); box-shadow:0 10px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12);
+  border-radius:42px; padding:9px 10px;
   display:flex; justify-content:space-around;
 }
 .nav-btn {
   width:54px; height:54px; border:none; border-radius:50%;
-  background:rgba(255,255,255,.07); color:rgba(255,255,255,.65);
+  background:radial-gradient(circle at 50% 25%,rgba(255,255,255,.13),rgba(255,255,255,.05) 70%); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07); color:rgba(255,255,255,.92);
   display:flex; align-items:center; justify-content:center; cursor:pointer;
   transition:all .2s ease;
 }
 .nav-btn svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-.nav-btn.active { background:#fff; color:#000; box-shadow:0 0 22px rgba(255,255,255,.28); }
+.nav-btn.active { background:#fff; color:#000; box-shadow:0 0 26px rgba(255,255,255,.35); }
 
 /* When installed, drop the fake phone frame so it fills the real screen */
 html.standalone body { background:#000; padding:0; }

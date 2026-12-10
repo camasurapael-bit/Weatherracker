@@ -65,6 +65,7 @@ const WMO_TEXT = {
 };
 const wxText = (c) => WMO_TEXT[c] || 'Unknown';
 function wxEmoji(c, isDay) { return window.wxIcon(c, isDay); }
+function wxBig(c, isDay) { return window.wxIcon3(c, isDay); }
 function wxTheme(c, isDay) {
   if (c >= 95) return 'storm';
   if (c >= 71 && c <= 77 || c === 85 || c === 86) return 'snow';
@@ -335,7 +336,7 @@ function renderHome() {
   const feels = isNow ? c.apparent_temperature : H.apparent_temperature[i];
   const rain = H.precipitation_probability[i];
 
-  $('h-emoji').innerHTML = wxEmoji(code, isDay);
+  $('h-emoji').innerHTML = wxBig(code, isDay);
   $('h-temp').innerHTML = tNum(temp) + '<sup>' + tUnit() + '</sup>';
   $('h-cond').textContent = wxText(code);
   const stamp = isNow ? c.time : H.time[i];
@@ -472,7 +473,8 @@ function renderDayView() {
   const pts = temps.map((t, h) => [h / 23 * 400, 28 + (1 - (t - mn) / span) * 130]);
   const line = smoothPath(pts);
   $('chart-svg').innerHTML =
-    '<path d="' + line + '" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+    '<defs><linearGradient id="cgs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/></linearGradient></defs>' +
+    '<path d="' + line + '" fill="none" stroke="url(#cgs)" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   window._chartPts = pts; window._chartTemps = temps;
   if (state.selDay === 0 && state.chartIdx === 12 && !state._chartTouched) state.chartIdx = Math.min(23, parseInt(d.current.time.slice(11, 13), 10));
   placeCursor();
@@ -557,7 +559,7 @@ function placeCard(name, sub, cur, attrs) {
   const meta = cur ? '<span>' + wStr(cur.wind_speed_10m) + '</span><span>' + wxText(cur.weather_code) + '</span>' : '<span>Tap to open</span>';
   return '<button class="nearby" ' + attrs + '><div><div class="temp">' + t + '<sup>' + tUnit() +
     '</sup></div><div class="city">' + name + '</div><div class="meta">' + meta + '</div></div><div class="e ic">' +
-    (cur ? wxEmoji(cur.weather_code, cur.is_day) : ICONS.cloudy()) + '</div></button>';
+    (cur ? wxBig(cur.weather_code, cur.is_day) : window.wxIcon3(3, 1)) + '</div></button>';
 }
 function renderNearby() {
   const el = $('nearby-list');
@@ -718,17 +720,20 @@ function legColor(kt) {
   }
   return LEG_STOPS[LEG_STOPS.length - 1][1];
 }
+const CAP_GRAD = 'linear-gradient(to bottom,#d3d3d8 0%,#8c8c92 11%,#3b3b3f 23%,#24481f 34%,#3f8029 47%,#6e9034 56%,#a26a44 68%,#a3468f 82%,#7a58b9 93%,#4f87ba 100%)';
+const CAP_LABEL = ['rgba(255,255,255,.55)', '#ffffff', '#c6efae', '#d3ef9f', '#f4cdb2', '#f3b7e6', '#d8cbf8'];
 function buildLegend() {
   const el = $('legend');
-  el.style.background = 'linear-gradient(to bottom,' + LEG_STOPS.map((s) => s[1] + ' ' + (s[0] * 100).toFixed(0) + '%').join(',') + ')';
-  el.innerHTML = LEG_LABELS.map((n) => '<span>' + n + '</span>').join('') + '<span>Kt</span>' + '<div class="now" id="leg-now" style="display:none">Now</div>';
+  el.style.background = CAP_GRAD;
+  el.innerHTML = LEG_LABELS.concat(['Kt']).map((n, i) => '<span style="color:' + CAP_LABEL[i] + '">' + n + '</span>').join('') +
+    '<div class="now" id="leg-now" style="display:none"><b id="leg-kt">--</b>Now</div>';
 }
 function moveLegendNow() {
   const n = $('leg-now'); if (!n) return;
   if (pinWindKt == null || !windOn) { n.style.display = 'none'; return; }
-  n.style.display = 'block';
-  // spans are evenly spread between padding edges; place the chip at the same proportion
-  n.style.top = 'calc(12px + (100% - 24px) * ' + legPos(pinWindKt).toFixed(3) + ' - 9px)';
+  n.style.display = 'flex';
+  $('leg-kt').textContent = Math.round(pinWindKt);
+  n.style.top = 'calc(12px + (100% - 24px) * ' + Math.min(0.9, Math.max(0.1, legPos(pinWindKt))).toFixed(3) + ')';
 }
 
 function setBase(name) {
@@ -740,47 +745,61 @@ function setBase(name) {
   $('map-area').classList.toggle('dark', name === 'dark');
   updateDots();
 }
-/* ---- dot-matrix world (land mask from land.png, drawn on a canvas under the markers) ---- */
-let landImg = null, landW = 0, landH = 0, dotCanvas = null, dotRaf = 0;
+/* ---- dot-matrix world: land is a dark-grey fill with black dots punched through it ---- */
+let landCv = null, landW = 0, landH = 0, dotCanvas = null, landCanvas = null, dotRaf = 0;
 function loadLand() {
   const img = new Image();
   img.onload = () => {
     const c = document.createElement('canvas'); c.width = landW = img.width; c.height = landH = img.height;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-    landImg = x.getImageData(0, 0, landW, landH).data;
+    const id = x.getImageData(0, 0, landW, landH), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const on = d[i] > 128; d[i] = 36; d[i + 1] = 36; d[i + 2] = 39; d[i + 3] = on ? 255 : 0; }
+    x.putImageData(id, 0, 0);
+    landCv = c;
     drawDots();
   };
   img.src = 'land.png';
 }
-function isLand(lat, lng) {
-  lng = ((lng + 180) % 360 + 360) % 360 - 180;
-  const x = Math.min(landW - 1, Math.floor((lng + 180) / 360 * landW)), y = Math.floor((90 - lat) / 180 * landH);
-  return y >= 0 && y < landH && landImg[(y * landW + x) * 4] > 128;
+function sizeCanvas(cv, sz, dpr) {
+  if (cv.width !== sz.x * dpr || cv.height !== sz.y * dpr) {
+    cv.width = sz.x * dpr; cv.height = sz.y * dpr;
+    cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px';
+  }
 }
 function drawDots() {
   if (!map || !dotCanvas) return;
   const show = styleName === 'dark' && map.getZoom() <= DOT_MAX_ZOOM;
-  dotCanvas.style.opacity = show ? 1 : 0;
-  if (!show || !landImg) return;
-  const sz = map.getSize(), dpr = window.devicePixelRatio || 1;
-  if (dotCanvas.width !== sz.x * dpr || dotCanvas.height !== sz.y * dpr) {
-    dotCanvas.width = sz.x * dpr; dotCanvas.height = sz.y * dpr;
-    dotCanvas.style.width = sz.x + 'px'; dotCanvas.style.height = sz.y + 'px';
+  dotCanvas.style.opacity = landCanvas.style.opacity = show ? 1 : 0;
+  if (!show || !landCv) return;
+  const sz = map.getSize(), dpr = window.devicePixelRatio || 1, W = sz.x, H = sz.y;
+  sizeCanvas(dotCanvas, sz, dpr); sizeCanvas(landCanvas, sz, dpr);
+
+  // 1) land: every screen row is a 1px strip of the equirectangular mask (longitude is linear in x)
+  const lc = landCanvas.getContext('2d');
+  lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lc.clearRect(0, 0, W, H);
+  const l0 = map.containerPointToLatLng([0, 0]).lng, l1 = map.containerPointToLatLng([W, 0]).lng, span = (l1 - l0) || 1;
+  const k0 = Math.floor((l0 + 180) / 360), k1 = Math.floor((l1 + 180) / 360);
+  for (let y = 0; y < H; y++) {
+    const lat = map.containerPointToLatLng([0, y]).lat;
+    const sy = Math.max(0, Math.min(landH - 1, Math.floor((90 - lat) / 180 * landH)));
+    for (let k = k0; k <= k1; k++) {
+      const start = -180 + 360 * k, a = Math.max(l0, start), b = Math.min(l1, start + 360);
+      if (b <= a) continue;
+      lc.drawImage(landCv, (a - start) / 360 * landW, sy, (b - a) / 360 * landW, 1, (a - l0) / span * W, y, (b - a) / span * W, 1.2);
+    }
   }
+
+  // 2) black dots over the whole map (invisible on the black ocean, punch holes in the land)
   const ctx = dotCanvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, sz.x, sz.y);
-  const step = 8;
-  // anchor the grid to the map origin so dots slide with the land instead of shimmering
-  const o = map.getPixelOrigin(), pan = map._getMapPanePos();
+  ctx.clearRect(0, 0, W, H);
+  const step = 8, o = map.getPixelOrigin(), pan = map._getMapPanePos();
   const ox = ((o.x - pan.x) % step + step) % step, oy = ((o.y - pan.y) % step + step) % step;
-  ctx.fillStyle = '#434347';
+  ctx.fillStyle = '#050506';
   ctx.beginPath();
-  for (let y = -oy + step / 2; y < sz.y + step; y += step) {
-    for (let x = -ox + step / 2; x < sz.x + step; x += step) {
-      const ll = map.containerPointToLatLng([x, y]);
-      if (isLand(ll.lat, ll.lng)) { ctx.moveTo(x + 1.9, y); ctx.arc(x, y, 1.9, 0, 6.2832); }
-    }
+  for (let y = -oy + step / 2; y < H + step; y += step) {
+    for (let x = -ox + step / 2; x < W + step; x += step) { ctx.moveTo(x + 1.9, y); ctx.arc(x, y, 1.9, 0, 6.2832); }
   }
   ctx.fill();
 }
@@ -794,8 +813,9 @@ function initMap() {
   buildLegend();
   const p = state.place;
   map = L.map('map', { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 2, zoomSnap: 0.5 }).setView([p.lat, p.lng], 4);
-  dotCanvas = document.createElement('canvas');
-  dotCanvas.className = 'dot-canvas';
+  landCanvas = document.createElement('canvas'); landCanvas.className = 'land-canvas';
+  dotCanvas = document.createElement('canvas'); dotCanvas.className = 'dot-canvas';
+  map.getContainer().insertBefore(landCanvas, map.getPane('mapPane'));
   map.getContainer().insertBefore(dotCanvas, map.getPane('mapPane'));
   loadLand();
   setBase('dark');
@@ -869,7 +889,7 @@ async function selectPlace(lat, lng, name, fly) {
   if (wx && wx.current) {
     const c = wx.current, hr = parseInt(c.time.slice(11, 13), 10);
     const probs = (wx.hourly && wx.hourly.precipitation_probability) || [];
-    $('ms-emoji').innerHTML = wxEmoji(c.weather_code, c.is_day);
+    $('ms-emoji').innerHTML = wxBig(c.weather_code, c.is_day);
     $('ms-temp').innerHTML = tNum(c.temperature_2m) + '<sup>' + tUnit() + '</sup>';
     $('ms-wind').textContent = wStr(c.wind_speed_10m);
     $('ms-hum').textContent = Math.round(c.relative_humidity_2m) + '%';
@@ -942,7 +962,13 @@ $('map-summary').addEventListener('click', () => {
 });
 
 const menu = $('map-menu');
-$('mb-menu').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
+// red badge on the menu button (as in the design) until the menu has been opened once
+if (!LS.get('wx_menu_seen', false)) $('menu-dot').classList.add('on');
+$('mb-menu').addEventListener('click', (e) => {
+  e.stopPropagation(); menu.classList.toggle('open');
+  LS.set('wx_menu_seen', true);
+  if (!radarOn) $('menu-dot').classList.remove('on');
+});
 document.addEventListener('click', (e) => { if (!e.target.closest('#map-menu')) menu.classList.remove('open'); });
 
 $('mm-wind').addEventListener('click', (e) => {

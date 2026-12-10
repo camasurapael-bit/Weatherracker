@@ -1,5 +1,5 @@
 /* Weather PWA service worker */
-const VERSION = 'v4';
+const VERSION = 'v6';
 const SHELL_CACHE = 'weather-shell-' + VERSION;
 const TILE_CACHE = 'weather-tiles-' + VERSION;
 const MAX_TILES = 300;

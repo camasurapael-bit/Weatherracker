@@ -29,7 +29,7 @@ Must be opened over **HTTPS** (Vercel already is).
 - **Weather advisories:** thunderstorm, heavy rain, strong wind, extreme heat, high UV, poor air quality. These are generated from forecast data, not official warnings.
 - **Details:** feels-like, UV index, air quality, rain today, sunrise, sunset.
 - **Offline:** last loaded weather is cached per place and shown with an "Offline" badge when there is no internet. Viewed map tiles are cached too.
-- **Design:** matches the reference mockup (neutral dark cards, 3D-style weather icons that switch between day and night, white-pill nav bar).
+- **Design:** matches the reference mockup: glossy 3D weather icons with a soft halo (hero, nearby, map card), flat gradient icons in the small cards, dark gradient cards, glass nav bar. Icons switch between day and night.
 - **Map:** real interactive map (Leaflet + OpenStreetMap/CARTO tiles, bundled locally in `vendor/leaflet`) drawn as a dot-matrix world when zoomed out (real street map appears when you zoom in close), with live wind arrows and the knots legend. Side buttons: back to pin, my location, save (heart), layers menu (wind, rain radar, light map). Tap the map to pick a place, search with the magnifier, tap the weather card to make that place your main location.
 
 ## Files
