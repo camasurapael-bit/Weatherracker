@@ -23,6 +23,7 @@
 </head>
 <body>
 <div class="app">
+  <canvas id="fx" aria-hidden="true"></canvas>
 
   <!-- ================= HOME ================= -->
   <section id="screen-home" class="screen active">
@@ -38,6 +39,7 @@
     <div class="status" id="status"></div>
 
     <div class="hero" id="hero">
+      <canvas id="fx-hero" aria-hidden="true"></canvas>
       <div class="wx ic" id="h-emoji"></div>
       <div class="temp-big" id="h-temp">--<sup>°C</sup></div>
       <div class="cond" id="h-cond">Loading...</div>
@@ -198,6 +200,8 @@
         <div class="mini-seg" id="set-wind"><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div></div>
       <div class="setrow"><span>Weather advisories</span>
         <div class="mini-seg" id="set-alerts"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+      <div class="setrow"><span>Animated background</span>
+        <div class="mini-seg" id="set-fx"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
     </div>
   </div>
 
@@ -221,6 +225,7 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="icons.js"></script>
+<script src="fx.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

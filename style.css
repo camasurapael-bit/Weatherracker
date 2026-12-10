@@ -75,13 +75,13 @@ button { font-family:inherit; }
 
 .hourly {
   display:flex; gap:12px; overflow-x:auto; scrollbar-width:none;
-  /* bleed to the screen edges and leave room for the glow so it is never clipped into a box */
-  margin:-30px -16px -10px; padding:30px 16px 10px; scroll-padding:0 16px;
-  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 72%,rgba(0,0,0,.28) 100%); mask-image:linear-gradient(90deg,#000 0,#000 72%,rgba(0,0,0,.28) 100%);
+  /* bleed left/top/bottom so the selected card's glow is never clipped; the right edge stays on the page margin */
+  margin:-30px 0 -10px -16px; padding:30px 0 10px 16px;
+  scroll-snap-type:x proximity; scroll-padding-left:16px;
 }
 .hourly::-webkit-scrollbar { display:none; }
 .hcard {
-  flex-shrink:0; min-width:82px; border-radius:22px; background:var(--cardg); border:none; color:#fff;
+  flex:0 0 calc((100% - 36px) / 4); min-width:0; scroll-snap-align:start; border-radius:22px; background:var(--cardg); border:none; color:#fff;
   padding:14px 8px 16px; display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer;
 }
 .hcard .t { color:var(--grey); font-size:14px; }
@@ -119,10 +119,10 @@ button { font-family:inherit; }
 }
 .seg button.on { background:transparent; color:#fff; border-color:#fff; }
 
-.days { display:flex; gap:10px; margin-bottom:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:4px; }
+.days { display:flex; gap:10px; margin-bottom:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:4px; scroll-snap-type:x proximity; }
 .days::-webkit-scrollbar { display:none; }
 .day {
-  min-width:78px; background:var(--cardg); border-radius:20px; padding:14px 0 16px; border:none; color:#fff; cursor:pointer;
+  flex:0 0 calc((100% - 30px) / 4); min-width:0; scroll-snap-align:start; background:var(--cardg); border-radius:20px; padding:14px 0 16px; border:none; color:#fff; cursor:pointer;
   display:flex; flex-direction:column; align-items:center; gap:6px;
 }
 .day .n { color:var(--grey); font-size:14px; }
@@ -348,3 +348,10 @@ html.standalone .app { max-width:none; height:100dvh; border-radius:0; border:no
 
 .leaflet-bottom { margin-bottom:92px; }
 .leaflet-bottom.leaflet-left { margin-left:0; }
+
+/* ---------- animated backgrounds ---------- */
+#fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.hero { position:relative; overflow:hidden; }
+#fx-hero { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; border-radius:inherit; }
+.hero > :not(canvas) { position:relative; z-index:1; }
+.app.fx-off #fx, .app.fx-off-user #fx, .app.fx-off-user #fx-hero { display:none; }

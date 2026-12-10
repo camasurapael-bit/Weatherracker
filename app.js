@@ -16,6 +16,7 @@ const state = {
   saved: LS.get('wx_saved', [DEFAULT_PLACE]),
   units: LS.get('wx_units', { temp: 'C', wind: 'kmh' }),
   alertsOn: LS.get('wx_alerts', true),
+  fxOn: LS.get('wx_fx', true),
   data: null, aq: null, offline: false, updated: null, failed: false,
   selHour: 0, selDay: 0, chartIdx: 12, fcMode: 'day',
   nearby: null
@@ -259,6 +260,7 @@ let current = 'home';
 
 function show(name) {
   current = name;
+  if (window.FX) FX.setScreen(name);
   document.querySelectorAll('.screen').forEach((s) => { s.classList.remove('active'); s.style.display = 'none'; });
   const el = $(screens[name]);
   el.style.display = name === 'map' ? 'flex' : 'block';
@@ -330,6 +332,7 @@ function renderHome() {
 
   const code = isNow ? c.weather_code : H.weather_code[i];
   const isDay = isNow ? c.is_day : H.is_day[i];
+  if (window.FX) FX.setWeather(code, isDay);
   const temp = isNow ? c.temperature_2m : H.temperature_2m[i];
   const wind = isNow ? c.wind_speed_10m : H.wind_speed_10m[i];
   const hum = isNow ? c.relative_humidity_2m : H.relative_humidity_2m[i];
@@ -681,11 +684,13 @@ $('p-results').addEventListener('click', (e) => {
 
 function syncSettings() {
   const mark = (id, val) => document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(val)));
-  mark('set-temp', state.units.temp); mark('set-wind', state.units.wind); mark('set-alerts', state.alertsOn ? 1 : 0);
+  mark('set-temp', state.units.temp); mark('set-wind', state.units.wind); mark('set-alerts', state.alertsOn ? 1 : 0); mark('set-fx', state.fxOn ? 1 : 0);
 }
 $('set-temp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.units.temp = b.dataset.v; LS.set('wx_units', state.units); syncSettings(); renderAll(); });
 $('set-wind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.units.wind = b.dataset.v; LS.set('wx_units', state.units); syncSettings(); renderAll(); });
 $('set-alerts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.alertsOn = b.dataset.v === '1'; LS.set('wx_alerts', state.alertsOn); syncSettings(); renderAll(); });
+$('set-fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.fxOn = b.dataset.v === '1'; LS.set('wx_fx', state.fxOn); if (window.FX) FX.setEnabled(state.fxOn); syncSettings(); });
+if (window.FX) FX.setEnabled(state.fxOn);
 
 /* =====================================================================
    Map (Leaflet + OpenStreetMap data) with live wind arrows
